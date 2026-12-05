@@ -5,5 +5,9 @@ logs/
 !logs/samples/
 .pytest_cache/
 .env
+.env.*
+!.env.example
+*.pem
+*.key
 
 docs/
