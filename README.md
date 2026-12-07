@@ -59,7 +59,8 @@ graph TD
 - **Calibrated Confidence Scoring**: `ValidationFinding` outputs calibrated `confidence_score` (0.0 to 1.0) and `uncertainty_flags` to quantify output reliability.
 
 ### 3. Self-Healing Code Sandbox (`agent/sandbox.py`, `agent/tools.py`)
-- **Isolated Subprocess Execution**: `PythonCodeSandbox` executes dynamic Python snippets in a restricted subprocess with configurable timeouts (default `5.0s`), captured stdout/stderr, and returncode handling.
+- **Multi-Backend Isolation & Explicit Contract**: `PythonCodeSandbox` auto-selects the strongest available runtime boundary (`docker` container with `--network=none`, `--read-only`, `--cap-drop=ALL`, non-root `65534:65534`, and `--pids-limit`; `linux_namespace` via `unshare --user --net --ipc --uts` + `rlimit` + process-group kill; or `restricted_subprocess` fallback marked `trusted-only`). Every execution returns a `SandboxContract` detailing `trust_model`, `isolation_level`, network/filesystem policy, and resource limits (CPU, memory, file size, output truncation, and timeout).
+- **Threat Model & Limitations**: Use `SANDBOX_BACKEND=docker` for untrusted code. The `linux_namespace` backend blocks network access, strips ambient secrets, and enforces OS resource limits, while `restricted_subprocess` provides process/resource hygiene only and is not a security boundary against malicious host-filesystem reads.
 - **Traceback Self-Healing**: Syntax errors, zero division, and runtime exceptions generate structured error tracebacks fed into `RecoveryPolicy` to rewrite and re-execute scripts automatically.
 
 ### 4. Adversarial Dual-Agent Debate / Critic Persona (`agent/critic.py`)
@@ -112,7 +113,7 @@ pip install -r requirements.txt
 ```
 
 ### 2. Configure Environment Variables (Optional)
-Copy or create a `.env` file for live LLM providers (NVIDIA / Groq API keys):
+Copy `.env.example` to `.env` for live LLM providers (NVIDIA / Groq API keys) and optional sandbox configuration (`SANDBOX_BACKEND`):
 ```env
 NVIDIA_API_KEY=your_nvidia_key
 GROQ_API_KEY=your_groq_key
